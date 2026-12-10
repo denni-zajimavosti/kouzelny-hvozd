@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Tajemství kouzelného lesa</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+  :root {
+    --forest-deep: #070b19;
+    --forest-card: rgba(16, 20, 42, 0.90);
+    --amber: #f5b942;
+    --amber-soft: #fde09b;
+    --magic-violet: #c084fc;
+    --magic-cyan: #67e8f9;
+    --leaf: #7cd492;
+    --cream: #f8f5ec;
+    --cream-muted: #cbd5e1;
+    --border-gold: rgba(245, 185, 66, 0.44);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--forest-deep);
+    color: var(--cream);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  canvas#forestCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  /* Horní HUD */
+  .hud {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94vw, 680px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: rgba(13, 17, 38, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(192, 132, 252, 0.36);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(192, 132, 252, 0.16);
+    z-index: 15;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  .hud.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -18px);
+  }
+
+  .lantern-dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .lantern-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(245, 185, 66, 0.45);
+    transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .lantern-dot.lit {
+    background: radial-gradient(circle, #fff8d6 15%, #f5b942 75%);
+    border-color: #fff3c4;
+    box-shadow: 0 0 14px rgba(245, 185, 66, 0.95), 0 0 22px rgba(192, 132, 252, 0.6);
+    transform: scale(1.18);
+  }
+
+  .hud-title {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--amber-soft);
+    text-align: center;
+    text-shadow: 0 0 12px rgba(245, 185, 66, 0.35);
+  }
+
+  .sound-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(192, 132, 252, 0.3);
+    color: var(--cream);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: background 0.2s, transform 0.2s;
+  }
+
+  .sound-btn:hover {
+    background: rgba(192, 132, 252, 0.24);
+    transform: scale(1.06);
+  }
+
+  /* Herní kontejner pro interaktivní minihry */
+  .minigame-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(64px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .minigame-panel {
+    width: min(94vw, 540px);
+    background: linear-gradient(160deg, rgba(19, 23, 52, 0.90), rgba(11, 16, 36, 0.94));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(245, 185, 66, 0.42);
+    border-radius: 26px;
+    padding: 18px 18px;
+    text-align: center;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65), 0 0 28px rgba(192, 132, 252, 0.16), inset 0 1px 0 rgba(255, 245, 210, 0.2);
+    pointer-events: auto;
+    animation: popIn 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.94) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .trial-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(192, 132, 252, 0.16);
+    border: 1px solid rgba(192, 132, 252, 0.42);
+    color: #e9d5ff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .trial-heading {
+    font-family: 'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.48rem;
+    font-weight: 700;
+    color: #fffaf0;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 14px rgba(192, 132, 252, 0.45);
+  }
+
+  .trial-sub {
+    font-size: 0.84rem;
+    color: var(--cream-muted);
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+
+  /* MINIHRA 1: Paměť lesních houbiček */
+  .mushroom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    max-width: 310px;
+    margin: 0 auto 8px;
+  }
+
+  .mush-pad {
+    height: 92px;
+    border-radius: 20px;
+    border: 2px solid rgba(192, 132, 252, 0.25);
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    font-size: 2rem;
+  }
+
+  .mush-pad span {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--cream-muted);
+  }
+
+  .mush-pad:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .mush-pad.lit-0 {
+    background: rgba(245, 185, 66, 0.45);
+    border-color: #ffe08a;
+    box-shadow: 0 0 28px rgba(245, 185, 66, 0.85);
+    transform: scale(1.04);
+  }
+  .mush-pad.lit-1 {
+    background: rgba(124, 212, 146, 0.45);
+    border-color: #a6f7ba;
+    box-shadow: 0 0 28px rgba(124, 212, 146, 0.85);
+    transform: scale(1.04);
+  }
+  .mush-pad.lit-2 {
+    background: rgba(103, 232, 249, 0.45);
+    border-color: #a5f3fc;
+    box-shadow: 0 0 28px rgba(103, 232, 249, 0.85);
+    transform: scale(1.04);
+  }
+  .mush-pad.lit-3 {
+    background: rgba(216, 180, 254, 0.45);
+    border-color: #f3e8ff;
+    box-shadow: 0 0 28px rgba(192, 132, 252, 0.85);
+    transform: scale(1.04);
+  }
+
+  /* MINIHRA 2: Hvězdné pexeso (4x4 = 16 karet) */
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    max-width: 330px;
+    margin: 0 auto;
+  }
+
+  .mem-card {
+    aspect-ratio: 1;
+    border-radius: 13px;
+    border: 1px solid rgba(245, 185, 66, 0.38);
+    background: linear-gradient(145deg, rgba(35, 39, 82, 0.92), rgba(18, 22, 48, 0.96));
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mem-card.flipped, .mem-card.matched {
+    background: rgba(245, 185, 66, 0.26);
+    border-color: #ffe08a;
+    transform: scale(1.02);
+  }
+
+  .mem-card.matched {
+    background: rgba(192, 132, 252, 0.26);
+    border-color: #e9d5ff;
+    box-shadow: 0 0 12px rgba(192, 132, 252, 0.45);
+    cursor: default;
+  }
+
+  /* MINIHRA 3 & 5: Plátno pro stezku mlhou a Geminidy */
+  .canvas-hint-bar {
+    position: fixed;
+    bottom: max(90px, calc(80px + env(safe-area-inset-bottom)));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: rgba(13, 17, 38, 0.88);
+    border: 1px solid rgba(245, 185, 66, 0.42);
+    color: #fff6d6;
+    font-size: 0.82rem;
+    font-weight: 600;
+    z-index: 14;
+    text-align: center;
+    width: max-content;
+    max-width: 92vw;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+  }
+
+  /* MINIHRA 4: Souhvězdí světlušek (1 až 10, pohyblivé) */
+  .constellation-arena {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    border-radius: 18px;
+    background: radial-gradient(circle at 50% 40%, rgba(45, 36, 88, 0.72), rgba(10, 14, 32, 0.94));
+    border: 1px solid rgba(192, 132, 252, 0.32);
+    overflow: hidden;
+  }
+
+  .star-node {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    margin-left: -19px;
+    margin-top: -19px;
+    border-radius: 50%;
+    border: 2px solid #ffe08a;
+    background: radial-gradient(circle, #fff9db 10%, #f5b942 80%);
+    color: #171104;
+    font-weight: 800;
+    font-size: 0.9rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(245, 185, 66, 0.85);
+    transition: background 0.25s ease, border-color 0.25s ease;
+    z-index: 2;
+  }
+
+  .star-node.done {
+    background: radial-gradient(circle, #f3e8ff 10%, #a855f7 85%);
+    border-color: #e9d5ff;
+    color: #fff;
+    box-shadow: 0 0 18px rgba(192, 132, 252, 0.9);
+    cursor: default;
+  }
+
+  .star-node.shake {
+    animation: shakeAnim 0.32s ease;
+  }
+
+  @keyframes shakeAnim {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-6px, 0); }
+    75% { transform: translate(6px, 0); }
+  }
+
+  /* Překryvné karty (Úvod, Milníky, Přechod, Finále) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(6, 9, 22, 0.66);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 25;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+  }
+
+  .overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Poetický přechod před finálem */
+  .transition-overlay {
+    background: rgba(6, 9, 24, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 30;
+  }
+
+  .transition-box {
+    max-width: min(92vw, 620px);
+    text-align: center;
+    padding: 24px;
+  }
+
+  .trans-line {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: clamp(1.65rem, 4.8vw, 2.45rem);
+    font-weight: 600;
+    line-height: 1.35;
+    color: #fffaf0;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.9s ease, transform 0.9s ease;
+  }
+
+  .trans-line.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .trans-line.accent {
+    margin-top: 16px;
+    font-style: italic;
+    font-weight: 700;
+    color: #ffe39e;
+    font-size: clamp(1.85rem, 5.2vw, 2.75rem);
+    text-shadow: 0 4px 24px rgba(245, 185, 66, 0.55);
+  }
+
+  .card {
+    width: min(94vw, 530px);
+    max-height: 86dvh;
+    overflow-y: auto;
+    background: linear-gradient(165deg, rgba(24, 28, 62, 0.95), rgba(12, 16, 36, 0.98));
+    border: 1px solid var(--border-gold);
+    border-radius: 26px;
+    padding: 24px 22px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(192, 132, 252, 0.18), inset 0 1px 0 rgba(255, 240, 195, 0.22);
+    transform: translateY(14px) scale(0.97);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .overlay.active .card {
+    transform: translateY(0) scale(1);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(245, 185, 66, 0.14);
+    border: 1px solid rgba(245, 185, 66, 0.42);
+    color: var(--amber-soft);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  h1, h2 {
+    font-family: 'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fffaf0;
+    text-shadow: 0 2px 18px rgba(192, 132, 252, 0.35);
+  }
+
+  h1 {
+    font-size: clamp(1.7rem, 4.6vw, 2.3rem);
+    margin-bottom: 12px;
+  }
+
+  h2 {
+    font-size: clamp(1.45rem, 3.9vw, 1.95rem);
+    margin-bottom: 12px;
+  }
+
+  p.lead {
+    font-size: 0.93rem;
+    line-height: 1.58;
+    color: var(--cream-muted);
+    margin-bottom: 16px;
+  }
+
+  .trials-preview {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .tp-chip {
+    padding: 6px 11px;
+    border-radius: 12px;
+    background: rgba(192, 132, 252, 0.1);
+    border: 1px solid rgba(192, 132, 252, 0.28);
+    font-size: 0.77rem;
+    color: var(--cream);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 25px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #fde08d, #f5b942 55%, #d97706);
+    color: #161105;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(245, 185, 66, 0.4), 0 0 18px rgba(192, 132, 252, 0.25);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(245, 185, 66, 0.55), 0 0 24px rgba(192, 132, 252, 0.4);
+  }
+
+  /* Finální karta */
+  .final-card {
+    width: min(95vw, 600px);
+    border-color: rgba(255, 219, 130, 0.6);
+    background: linear-gradient(165deg, rgba(34, 28, 68, 0.96), rgba(16, 18, 42, 0.98));
+  }
+
+  .love-declaration {
+    background: rgba(245, 185, 66, 0.09);
+    border: 1px solid rgba(245, 185, 66, 0.3);
+    border-radius: 18px;
+    padding: 14px 16px;
+    margin: 6px 0 14px;
+  }
+
+  .highlight-msg {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: clamp(1.38rem, 3.8vw, 1.8rem);
+    font-weight: 700;
+    color: #ffe39e;
+    line-height: 1.28;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 18px rgba(245, 185, 66, 0.35);
+  }
+
+  .love-submsg {
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: #f5efe0;
+  }
+
+  .gift-section-title {
+    font-size: 0.85rem;
+    color: var(--cream-muted);
+    margin-bottom: 12px;
+  }
+
+  .gifts-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 520px) {
+    .gifts-grid {
+      grid-template-columns: 1fr;
+    }
+    .gift-box {
+      min-height: 82px;
+      padding: 12px;
+    }
+  }
+
+  .gift-box {
+    padding: 14px 12px;
+    border-radius: 18px;
+    background: linear-gradient(155deg, rgba(58, 39, 76, 0.88), rgba(32, 22, 48, 0.94));
+    border: 1px solid rgba(245, 185, 66, 0.42);
+    cursor: pointer;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 114px;
+    text-align: center;
+  }
+
+  .gift-box:not(.opened):hover {
+    transform: translateY(-4px);
+    border-color: #ffd97d;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(245, 185, 66, 0.3);
+  }
+
+  .gift-box.opened {
+    background: linear-gradient(155deg, rgba(245, 185, 66, 0.24), rgba(192, 132, 252, 0.2));
+    border-color: #ffe08a;
+    box-shadow: 0 12px 28px rgba(245, 185, 66, 0.28);
+    cursor: default;
+  }
+
+  .gift-icon {
+    font-size: 1.9rem;
+    margin-bottom: 6px;
+  }
+
+  .gift-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff7e2;
+  }
+
+  .gift-sub {
+    font-size: 0.74rem;
+    color: var(--amber-soft);
+    margin-top: 3px;
+    line-height: 1.35;
+  }
+
+  .diploma-area {
+    display: none;
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .diploma-area.visible {
+    display: block;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="forestCanvas"></canvas>
+
+<!-- Horní HUD -->
+<div class="hud hidden" id="hud">
+  <div class="lantern-dots">
+    <span class="lantern-dot" id="ldot-0"></span>
+    <span class="lantern-dot" id="ldot-1"></span>
+    <span class="lantern-dot" id="ldot-2"></span>
+    <span class="lantern-dot" id="ldot-3"></span>
+    <span class="lantern-dot" id="ldot-4"></span>
+  </div>
+
+  <div class="hud-title" id="hudTitle">Zkouška 1 z 5</div>
+
+  <button class="sound-btn" id="soundToggle" title="Zvuky lesa">🔊</button>
+</div>
+
+<!-- Prostor pro DOM minihry (1, 2, 4) -->
+<div class="minigame-stage" id="minigameStage"></div>
+
+<!-- Spodní lišta pro plátno minihry (3, 5) -->
+<div class="canvas-hint-bar" id="canvasHintBar" style="display:none;"></div>
+
+<!-- Úvodní obrazovka -->
+<div class="overlay active" id="startOverlay">
+  <div class="card">
+    <div class="badge">🔮 Probuď pět prastarých luceren a zjisti, jaké zajímavosti a záhady skrývá dnešní den.</div>
+    <h1>Tajemství čarovného hvozdu</h1>
+    <p class="lead">
+      V hlubinách magického lesa plného krystalů, run a malých lesních Pokémonů spí pět prastarých luceren. Zdoláš pět kouzelných zkoušek, abys odhalila ukryté tajemství?
+    </p>
+    <div class="trials-preview">
+      <div class="tp-chip">🍄 Zpívající houbičky</div>
+      <div class="tp-chip">🃏 Runové pexeso</div>
+      <div class="tp-chip">🌫️ Čarovná mlha</div>
+      <div class="tp-chip">✨ Tančící hvězdy 1–10</div>
+      <div class="tp-chip">☄️ Déšť Geminid</div>
+    </div>
+    <button class="btn-primary" id="startBtn">Vstoupit do čarovného lesa ✨</button>
+  </div>
+</div>
+
+<!-- Karta milníku -->
+<div class="overlay" id="factOverlay">
+  <div class="card">
+    <div class="badge" id="factBadge">🏮 Lucerna 1 z 5 probuzena</div>
+    <h2 id="factTitle">Titulek</h2>
+    <p class="lead" id="factBody">Text...</p>
+    <button class="btn-primary" id="continueBtn">Další lesní zkouška 🔮</button>
+  </div>
+</div>
+
+<!-- Poetický přechod před finálem -->
+<div class="overlay transition-overlay" id="transitionOverlay">
+  <div class="transition-box">
+    <p class="trans-line" id="transLine1">
+      Všechny ty fakty o 13. prosinci jsou zajímavé a důležité...
+    </p>
+    <p class="trans-line accent" id="transLine2">
+      ale to nejdůležitější je... ✨
+    </p>
+  </div>
+</div>
+
+<!-- Finální karta s přáním a 3 dárky -->
+<div class="overlay" id="finalOverlay">
+  <div class="card final-card">
+    <div class="badge">✨ Všech 5 zkoušek splněno</div>
+    <h2>Krásný svátek, lásko!</h2>
+
+    <div class="love-declaration">
+      <div class="highlight-msg">
+        Nejdůležitější je, že máš dnes svátek a že jsi moje všechno. ❤️
+      </div>
+      <p class="love-submsg">
+        Nemožně moc tě miluju a doufám, že si dnešní den moc užiješ!
+      </p>
+    </div>
+
+    <p class="gift-section-title" id="giftPrompt">
+      Rozklikni si postupně všechny tři začarované truhličky:
+    </p>
+
+    <div class="gifts-grid">
+      <div class="gift-box" data-gift="0" id="giftBox-0">
+        <div class="gift-icon" id="giftIcon-0">🎁</div>
+        <div class="gift-label" id="giftLabel-0">Tajemný dárek I.</div>
+        <div class="gift-sub" id="giftSub-0">Klikni pro otevření</div>
+      </div>
+
+      <div class="gift-box" data-gift="1" id="giftBox-1">
+        <div class="gift-icon" id="giftIcon-1">🎁</div>
+        <div class="gift-label" id="giftLabel-1">Tajemný dárek II.</div>
+        <div class="gift-sub" id="giftSub-1">Klikni pro otevření</div>
+      </div>
+
+      <div class="gift-box" data-gift="2" id="giftBox-2">
+        <div class="gift-icon" id="giftIcon-2">🎁</div>
+        <div class="gift-label" id="giftLabel-2">Tajemný dárek III.</div>
+        <div class="gift-sub" id="giftSub-2">Klikni pro otevření</div>
+      </div>
+    </div>
+
+    <div class="diploma-area" id="diplomaArea">
+      <button class="btn-primary" id="downloadDiplomaBtn">📜 Uložit památeční diplom s dárky</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const FACTS = [
+    {
+      title: "Zimní soumrak se obrací...",
+      body: "Podle staré lidové pranostiky se právě v polovině prosince noci upije, ale dne ještě nepřidá. Západ slunce se od této chvíle začíná posouvat na později, i když rána se ještě chvíli prodlužují."
+    },
+    {
+      title: "První zmrzlinový kornout (1903)",
+      body: "13. prosince 1903 si Ital Italo Marchiony v New Yorku nechal patentovat první jedlý oplatkový kornoutek na zmrzlinu – sladký vynález uprostřed zimy."
+    },
+    {
+      title: "Tajemné bílé postavy s křídlem",
+      body: "Na starém českém venkově chodily v polovině prosince dívky zahalené v bílých plachtách se dřevěným zobákem. Beze slova ometaly husím křídlem světnice, aby z domovů vyhnaly chmury a smůlu."
+    },
+    {
+      title: "Švédský svátek světla",
+      body: "Ve Skandinávii je 13. prosinec jedním z nejkrásnějších svátků roku. Dívky v bílém s věnečkem svíček ve vlasech nosí rodině teplé šafránové pečivo Lussekatter na oslavu návratu světla."
+    },
+    {
+      title: "Hvězdný déšť Geminid",
+      body: "Právě kolem 13. prosince vrcholí nejbohatší meteorický roj roku – Geminidy. Za jasné noci dokáže po zimní obloze přeletět až 120 zářících padajících hvězd za hodinu."
+    }
+  ];
+
+  const GIFTS = [
+    {
+      icon: "💆‍♀️",
+      title: "Dlouhá masáž",
+      desc: "Pořádná relaxační masáž bez spěchu přesně podle tebe"
+    },
+    {
+      icon: "🤍",
+      title: "Škrabkání bez výmluv",
+      desc: "Kdykoliv si řekneš, bez omezení času"
+    },
+    {
+      icon: "🧭",
+      title: "Výlet tvého výběru",
+      desc: "Vybereš místo a vyrážíme spolu za zážitky"
+    }
+  ];
+
+  // --- Zvuky čarovného lesa ---
+  class ForestAudio {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.windGain = null;
+    }
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.startAmbientWind();
+    }
+
+    startAmbientWind() {
+      if (!this.ctx) return;
+      const bufferSize = 2 * this.ctx.sampleRate;
+      const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = output[i];
+        output[i] *= 1.8;
+      }
+
+      const whiteNoise = this.ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 360;
+      filter.Q.value = 1.6;
+
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = this.muted ? 0 : 0.035;
+
+      whiteNoise.connect(filter);
+      filter.connect(this.windGain);
+      this.windGain.connect(this.ctx.destination);
+      whiteNoise.start(0);
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.windGain && this.ctx) {
+        this.windGain.gain.setTargetAtTime(this.muted ? 0 : 0.035, this.ctx.currentTime, 0.15);
+      }
+      return this.muted;
+    }
+
+    playTone(freq = 523.25, duration = 0.4, type = 'sine', vol = 0.12) {
+      if (this.muted || !this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playError() {
+      this.playTone(195, 0.35, 'sawtooth', 0.08);
+      if (navigator.vibrate) navigator.vibrate([45, 35, 45]);
+    }
+
+    playSuccess() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        setTimeout(() => this.playTone(f, 0.75, 'sine', 0.11), idx * 80);
+      });
+      if (navigator.vibrate) navigator.vibrate(40);
+    }
+
+    playFinaleFanfare() {
+      [440, 554.37, 659.25, 880, 1108.73, 1318.5].forEach((f, idx) => {
+        setTimeout(() => this.playTone(f, 1.1, 'sine', 0.1), idx * 120);
+      });
+    }
+  }
+
+  const audio = new ForestAudio();
+
+  // --- Plátno na pozadí, fantasy prvky a detailní Pokémoni ---
+  const canvas = document.getElementById('forestCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  const STATE = {
+    trialIndex: 0, // 0..4
+    mode: 'intro', // intro | playing | milestone | transition | final
+    canvasGame: 'none', // none | fog_maze | geminids
+    dawnProgress: 0,
+    openedGifts: [false, false, false]
+  };
+
+  let stars = [];
+  let treesBack = [];
+  let treesFront = [];
+  let crystals = [];
+  let floatingRunes = [];
+  let ambientSpores = [];
+  let particles = [];
+  let pokemons = [];
+
+  // Proměnné pro minihru 3 (Stezka ospalou mlhou - ztížená verze s klíčem a dvěma řadami vírů)
+  const fogGame = {
+    px: 0, py: 0, tx: 0, ty: 0,
+    startX: 0, startY: 0,
+    goalX: 0, goalY: 0,
+    keyX: 0, keyY: 0,
+    hasKey: false,
+    energy: 1,
+    clouds: [],
+    started: false,
+    completed: false
+  };
+
+  // Proměnné pro minihru 5 (Déšť Geminid)
+  const gemGame = {
+    basketX: 0,
+    caught: 0,
+    target: 14,
+    timeLeft: 26,
+    items: [],
+    spawnTimer: 0,
+    completed: false
+  };
+
+  let constellationRaf = null;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildBackground();
+  }
+
+  function buildBackground() {
+    stars = Array.from({ length: 85 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H * 0.62,
+      r: 0.7 + Math.random() * 1.7,
+      phase: Math.random() * Math.PI * 2,
+      tint: Math.random() < 0.35 ? '#e9d5ff' : '#fff9e0'
+    }));
+
+    treesBack = [];
+    for (let i = 0; i < Math.ceil(W / 68) + 2; i++) {
+      treesBack.push({ x: i * 68, h: H * (0.35 + Math.random() * 0.2), w: 54 });
+    }
+
+    treesFront = [];
+    for (let i = 0; i < Math.ceil(W / 96) + 2; i++) {
+      treesFront.push({ x: i * 96, h: H * (0.45 + Math.random() * 0.22), w: 72 });
+    }
+
+    // Zářící fantasy krystaly u kořenů stromů
+    crystals = [];
+    const crystalCount = Math.max(5, Math.floor(W / 160));
+    const crystalColors = ['#c084fc', '#67e8f9', '#f472b6', '#fde047'];
+    for (let i = 0; i < crystalCount; i++) {
+      crystals.push({
+        x: (i + 0.5) * (W / crystalCount) + (Math.random() - 0.5) * 40,
+        h: 16 + Math.random() * 18,
+        w: 7 + Math.random() * 6,
+        color: crystalColors[i % crystalColors.length],
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Vznášející se kouzelné runy v korunách stromů
+    const runeGlyphs = ['✦', '✧', '◈', '❖', '✴', '❋'];
+    floatingRunes = Array.from({ length: 12 }, (_, i) => ({
+      x: Math.random() * W,
+      y: H * (0.14 + Math.random() * 0.52),
+      glyph: runeGlyphs[i % runeGlyphs.length],
+      size: 13 + Math.random() * 10,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.6 + Math.random() * 0.7
+    }));
+
+    ambientSpores = Array.from({ length: 44 }, (_, i) => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: -0.15 - Math.random() * 0.35,
+      r: 1.1 + Math.random() * 2.1,
+      alpha: 0.3 + Math.random() * 0.55,
+      color: i % 3 === 0 ? '216, 180, 254' : (i % 3 === 1 ? '103, 232, 249' : '255, 238, 175')
+    }));
+
+    // Roztomilí Pokémoni běhající po spodním okraji lesa
+    const speciesList = ['pikachu', 'eevee', 'bulbasaur', 'jigglypuff', 'squirtle'];
+    pokemons = speciesList.map((species, idx) => ({
+      species,
+      x: ((idx + 0.5) / speciesList.length) * W,
+      dir: idx % 2 === 0 ? 1 : -1,
+      speed: 24 + idx * 5,
+      phase: idx * 1.4,
+      jumpTimer: 0
+    }));
+  }
+
+  function triggerPokemonCelebration() {
+    pokemons.forEach((p, idx) => {
+      p.jumpTimer = 1.6 + idx * 0.15;
+      spawnBurst(p.x, H - 40, '#fde08d', 12);
+    });
+  }
+
+  function spawnBurst(x, y, color, count = 20) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+      const spd = 1.5 + Math.random() * 3.8;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2 + Math.random() * 2.5,
+        color,
+        life: 1,
+        decay: 0.02 + Math.random() * 0.02
+      });
+    }
+  }
+
+  function updateHUD() {
+    for (let i = 0; i < 5; i++) {
+      document.getElementById(`ldot-${i}`).classList.toggle('lit', i < STATE.trialIndex);
+    }
+    const names = [
+      "1/5 • Zpívající houbičky",
+      "2/5 • Runové pexeso",
+      "3/5 • Stezka čarovnou mlhou",
+      "4/5 • Tančící souhvězdí",
+      "5/5 • Déšť Geminid"
+    ];
+    document.getElementById('hudTitle').textContent = names[STATE.trialIndex] || "Hotovo!";
+  }
+
+  // =========================================================
+  // MINIHRA 1: Paměť zpívajících houbiček (3 kola: 4, 6, 7 tónů)
+  // =========================================================
+  function startTrial1_Mushrooms() {
+    const stage = document.getElementById('minigameStage');
+    stage.innerHTML = `
+      <div class="minigame-panel">
+        <div class="trial-tag">Zkouška 1 z 5 • Paměť lesa</div>
+        <div class="trial-heading">Zpívající lesní houbičky</div>
+        <div class="trial-sub" id="mushStatus">Sleduj pozorně světelnou melodii houbiček...</div>
+        <div class="mushroom-grid">
+          <button class="mush-pad" data-id="0">🍄<span>Zlatá</span></button>
+          <button class="mush-pad" data-id="1">🌿<span>Mechová</span></button>
+          <button class="mush-pad" data-id="2">💎<span>Krystalová</span></button>
+          <button class="mush-pad" data-id="3">🔮<span>Runová</span></button>
+        </div>
+      </div>
+    `;
+
+    const pads = Array.from(stage.querySelectorAll('.mush-pad'));
+    const tones = [440, 554.37, 659.25, 880];
+    const roundLengths = [4, 6, 7];
+    let sequence = [];
+    let playerStep = 0;
+    let locked = true;
+    let roundIdx = 0;
+
+    function flashPad(id, duration = 310) {
+      const btn = pads[id];
+      btn.classList.add(`lit-${id}`);
+      audio.playTone(tones[id], duration / 1000, 'sine', 0.14);
+      setTimeout(() => btn.classList.remove(`lit-${id}`), duration * 0.78);
+    }
+
+    function playSequence() {
+      locked = true;
+      playerStep = 0;
+      const len = roundLengths[roundIdx];
+      sequence = Array.from({ length: len }, () => Math.floor(Math.random() * 4));
+      const statusEl = document.getElementById('mushStatus');
+      if (statusEl) statusEl.textContent = `Kolo ${roundIdx + 1}/3: Sleduj pořadí (${len} tónů)...`;
+
+      const stepInterval = Math.max(410, 490 - roundIdx * 40);
+      sequence.forEach((padId, idx) => {
+        setTimeout(() => {
+          if (STATE.mode !== 'playing') return;
+          flashPad(padId, 300);
+          if (idx === sequence.length - 1) {
+            setTimeout(() => {
+              locked = false;
+              const s = document.getElementById('mushStatus');
+              if (s) s.textContent = `Teď zopakuj všech ${len} tónů v přesném pořadí!`;
+            }, 380);
+          }
+        }, 550 + idx * stepInterval);
+      });
+    }
+
+    pads.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (locked) return;
+        const id = Number(btn.dataset.id);
+        flashPad(id, 220);
+
+        if (id === sequence[playerStep]) {
+          playerStep++;
+          if (playerStep >= sequence.length) {
+            locked = true;
+            if (roundIdx < roundLengths.length - 1) {
+              roundIdx++;
+              document.getElementById('mushStatus').textContent = "Skvěle! Další melodie bude o kousek delší...";
+              setTimeout(() => playSequence(), 800);
+            } else {
+              document.getElementById('mushStatus').textContent = "✨ Dokonalý hudební sluch!";
+              setTimeout(() => completeTrial(), 550);
+            }
+          }
+        } else {
+          locked = true;
+          audio.playError();
+          document.getElementById('mushStatus').textContent = "Jejda, jiný tón! Poslouchej znovu...";
+          setTimeout(() => playSequence(), 950);
+        }
+      });
+    });
+
+    playSequence();
+  }
+
+  // =========================================================
+  // MINIHRA 2: Runové pexeso (16 karet / 8 dvojic)
+  // =========================================================
+  function startTrial2_Memory() {
+    const icons = ['🕯️', '❄️', '☄️', '🔮', '🦄', '✨', '🍄', '🦉'];
+    const deck = [...icons, ...icons].sort(() => Math.random() - 0.5);
+
+    const stage = document.getElementById('minigameStage');
+    stage.innerHTML = `
+      <div class="minigame-panel">
+        <div class="trial-tag">Zkouška 2 z 5 • Paměť a postřeh</div>
+        <div class="trial-heading">Čarovné runové pexeso</div>
+        <div class="trial-sub" id="memStatus">Najdi všech 8 dvojic magických symbolů</div>
+        <div class="memory-grid" id="memGrid">
+          ${deck.map((ic, idx) => `<button class="mem-card" data-idx="${idx}" data-icon="${ic}">🔮</button>`).join('')}
+        </div>
+      </div>
+    `;
+
+    const cards = Array.from(stage.querySelectorAll('.mem-card'));
+    let flipped = [];
+    let matchedPairs = 0;
+    let lockBoard = false;
+
+    cards.forEach(card => {
+      card.addEventListener('click', () => {
+        if (lockBoard || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+        audio.playTone(580, 0.18, 'sine', 0.09);
+        card.classList.add('flipped');
+        card.textContent = card.dataset.icon;
+        flipped.push(card);
+
+        if (flipped.length === 2) {
+          lockBoard = true;
+          const [c1, c2] = flipped;
+          if (c1.dataset.icon === c2.dataset.icon) {
+            audio.playTone(784, 0.3, 'triangle', 0.11);
+            c1.classList.add('matched');
+            c2.classList.add('matched');
+            flipped = [];
+            lockBoard = false;
+            matchedPairs++;
+            document.getElementById('memStatus').textContent = `Nalezeno ${matchedPairs} z 8 dvojic`;
+
+            if (matchedPairs === 8) {
+              setTimeout(() => completeTrial(), 500);
+            }
+          } else {
+            setTimeout(() => {
+              c1.classList.remove('flipped');
+              c2.classList.remove('flipped');
+              c1.textContent = '🔮';
+              c2.textContent = '🔮';
+              flipped = [];
+              lockBoard = false;
+            }, 520);
+          }
+        }
+      });
+    });
+  }
+
+  // =========================================================
+  // MINIHRA 3: Stezka ospalou mlhou (Ztížená: 2 řady vírů + krystal + výdrž světla)
+  // =========================================================
+  function resetFogAttempt(reasonMsg) {
+    fogGame.px = fogGame.tx = fogGame.startX;
+    fogGame.py = fogGame.ty = fogGame.startY;
+    fogGame.started = false;
+    fogGame.hasKey = false;
+    fogGame.energy = 1;
+    if (reasonMsg) {
+      document.getElementById('canvasHintBar').textContent = reasonMsg;
+    }
+  }
+
+  function startTrial3_FogMaze() {
+    document.getElementById('minigameStage').innerHTML = '';
+    const bar = document.getElementById('canvasHintBar');
+    bar.style.display = 'block';
+    bar.textContent = "✨ Chytni bludičku vlevo, seber krystal 💎 a odemkni lucernu!";
+
+    STATE.canvasGame = 'fog_maze';
+    fogGame.completed = false;
+    fogGame.startX = Math.max(46, W * 0.09);
+    fogGame.startY = H * 0.50;
+
+    fogGame.goalX = Math.min(W - 46, W * 0.91);
+    fogGame.goalY = H * 0.50;
+
+    // Krystal uprostřed nahoře/dole, který je potřeba sebrat pro odemčení lucerny
+    fogGame.keyX = W * 0.52;
+    fogGame.keyY = H * 0.31;
+
+    resetFogAttempt();
+
+    // Dvě propletené řady vírů (horní a spodní slalom)
+    const cols = W < 540 ? 4 : 6;
+    fogGame.clouds = [];
+    for (let i = 0; i < cols; i++) {
+      const cx = fogGame.startX + ((i + 0.85) / (cols + 0.7)) * (fogGame.goalX - fogGame.startX);
+      const baseRadius = Math.min(36, Math.max(24, W * 0.062));
+
+      // Horní vír
+      fogGame.clouds.push({
+        baseX: cx,
+        x: cx,
+        baseY: H * 0.34,
+        ampY: H * 0.14,
+        ampX: i % 2 === 0 ? 18 : 28,
+        speed: 2.5 + i * 0.32,
+        phase: i * 1.1,
+        r: baseRadius
+      });
+
+      // Spodní protiběžný vír
+      fogGame.clouds.push({
+        baseX: cx,
+        x: cx,
+        baseY: H * 0.62,
+        ampY: H * 0.14,
+        ampX: i % 2 === 0 ? -24 : -16,
+        speed: 2.3 + i * 0.28,
+        phase: i * 1.1 + Math.PI * 0.85,
+        r: baseRadius * 0.94
+      });
+    }
+  }
+
+  // =========================================================
+  // MINIHRA 4: Tančící souhvězdí světlušek 1 až 10
+  // =========================================================
+  function startTrial4_Constellation() {
+    STATE.canvasGame = 'none';
+    document.getElementById('canvasHintBar').style.display = 'none';
+
+    const baseCoords = [
+      { x: 18, y: 30 },
+      { x: 34, y: 16 },
+      { x: 50, y: 30 },
+      { x: 66, y: 16 },
+      { x: 82, y: 30 },
+      { x: 84, y: 54 },
+      { x: 68, y: 72 },
+      { x: 50, y: 86 },
+      { x: 32, y: 72 },
+      { x: 16, y: 54 }
+    ];
+
+    const stage = document.getElementById('minigameStage');
+    stage.innerHTML = `
+      <div class="minigame-panel">
+        <div class="trial-tag">Zkouška 4 z 5 • Postřeh a rychlost</div>
+        <div class="trial-heading">Tančící hvězdy 1–10</div>
+        <div class="trial-sub" id="constStatus">Chyť a propoj tančící hvězdy od 1 do 10</div>
+        <div class="constellation-arena" id="constArena">
+          <svg id="constSvg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none;"></svg>
+          ${baseCoords.map((c, idx) => `
+            <button class="star-node" data-num="${idx + 1}" style="left:${c.x}%;top:${c.y}%;">
+              ${idx + 1}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    let expected = 1;
+    let prevNode = null;
+    const svg = document.getElementById('constSvg');
+    const nodes = Array.from(stage.querySelectorAll('.star-node'));
+    const lines = [];
+
+    const motionData = baseCoords.map((c, i) => ({
+      bx: c.x,
+      by: c.y,
+      phaseX: i * 0.9,
+      phaseY: i * 1.3,
+      speed: 1.5 + (i % 3) * 0.45
+    }));
+
+    function animateConstellation(now) {
+      if (STATE.trialIndex !== 3 || STATE.mode !== 'playing') return;
+      const t = now * 0.001;
+      nodes.forEach((node, idx) => {
+        const m = motionData[idx];
+        const nx = m.bx + Math.sin(t * m.speed + m.phaseX) * 5.2;
+        const ny = m.by + Math.cos(t * (m.speed * 0.9) + m.phaseY) * 5.2;
+        node.style.left = `${nx}%`;
+        node.style.top = `${ny}%`;
+      });
+
+      lines.forEach(item => {
+        item.el.setAttribute('x1', item.from.style.left);
+        item.el.setAttribute('y1', item.from.style.top);
+        item.el.setAttribute('x2', item.to.style.left);
+        item.el.setAttribute('y2', item.to.style.top);
+      });
+
+      constellationRaf = requestAnimationFrame(animateConstellation);
+    }
+    constellationRaf = requestAnimationFrame(animateConstellation);
+
+    nodes.forEach(node => {
+      node.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const num = Number(node.dataset.num);
+        if (num === expected) {
+          audio.playTone(420 + num * 55, 0.3, 'sine', 0.12);
+          node.classList.add('done');
+
+          if (prevNode) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', prevNode.style.left);
+            line.setAttribute('y1', prevNode.style.top);
+            line.setAttribute('x2', node.style.left);
+            line.setAttribute('y2', node.style.top);
+            line.setAttribute('stroke', '#e9d5ff');
+            line.setAttribute('stroke-width', '2.8');
+            svg.appendChild(line);
+            lines.push({ el: line, from: prevNode, to: node });
+          }
+          prevNode = node;
+          expected++;
+
+          if (expected > 10) {
+            cancelAnimationFrame(constellationRaf);
+            document.getElementById('constStatus').textContent = "✨ Celé souhvězdí září celou nocí!";
+            setTimeout(() => completeTrial(), 550);
+          } else {
+            document.getElementById('constStatus').textContent = `Další na řadě je hvězda č. ${expected}`;
+          }
+        } else if (num > expected) {
+          audio.playError();
+          node.classList.remove('shake');
+          void node.offsetWidth;
+          node.classList.add('shake');
+        }
+      });
+    });
+  }
+
+  // =========================================================
+  // MINIHRA 5: Déšť padajících Geminid (14 hvězd, vyšší rychlost)
+  // =========================================================
+  function startTrial5_Geminids() {
+    document.getElementById('minigameStage').innerHTML = '';
+    const bar = document.getElementById('canvasHintBar');
+    bar.style.display = 'block';
+
+    STATE.canvasGame = 'geminids';
+    gemGame.basketX = W * 0.5;
+    gemGame.caught = 0;
+    gemGame.target = 14;
+    gemGame.timeLeft = 26;
+    gemGame.items = [];
+    gemGame.spawnTimer = 0;
+    gemGame.completed = false;
+  }
+
+  // Spuštění příslušné zkoušky
+  function launchTrial(index) {
+    if (constellationRaf) cancelAnimationFrame(constellationRaf);
+    STATE.trialIndex = index;
+    STATE.mode = 'playing';
+    STATE.canvasGame = 'none';
+    document.getElementById('canvasHintBar').style.display = 'none';
+    updateHUD();
+
+    if (index === 0) startTrial1_Mushrooms();
+    else if (index === 1) startTrial2_Memory();
+    else if (index === 2) startTrial3_FogMaze();
+    else if (index === 3) startTrial4_Constellation();
+    else if (index === 4) startTrial5_Geminids();
+  }
+
+  function completeTrial() {
+    if (STATE.mode === 'milestone') return;
+    if (constellationRaf) cancelAnimationFrame(constellationRaf);
+    STATE.mode = 'milestone';
+    STATE.canvasGame = 'none';
+    document.getElementById('minigameStage').innerHTML = '';
+    document.getElementById('canvasHintBar').style.display = 'none';
+
+    audio.playSuccess();
+    spawnBurst(W * 0.5, H * 0.45, '#e9d5ff', 38);
+    triggerPokemonCelebration();
+
+    const completedIdx = STATE.trialIndex;
+    STATE.trialIndex++;
+    updateHUD();
+
+    const fact = FACTS[completedIdx];
+    document.getElementById('factBadge').textContent = `🏮 Lucerna ${completedIdx + 1} z 5 probuzena`;
+    document.getElementById('factTitle').textContent = fact.title;
+    document.getElementById('factBody').textContent = fact.body;
+
+    const btn = document.getElementById('continueBtn');
+    btn.textContent = completedIdx >= 4 ? "Otevřít velké finále ✨" : "Pokračovat na další zkoušku 🔮";
+
+    setTimeout(() => {
+      document.getElementById('factOverlay').classList.add('active');
+    }, 350);
+  }
+
+  // --- Ovládání ukazatele pro plátno minihry (3 a 5) ---
+  function updateCanvasPointer(e) {
+    const isTouch = e.pointerType === 'touch';
+    if (STATE.canvasGame === 'fog_maze') {
+      const targetX = e.clientX;
+      const targetY = isTouch ? Math.max(68, e.clientY - 46) : e.clientY;
+
+      if (!fogGame.started) {
+        if (Math.hypot(targetX - fogGame.px, targetY - fogGame.py) < 85) {
+          fogGame.started = true;
+          document.getElementById('canvasHintBar').textContent = "💎 Nejdřív seber krystal uprostřed, pak zamiř k lucerně!";
+        } else {
+          return;
+        }
+      }
+
+      fogGame.tx = targetX;
+      fogGame.ty = targetY;
+    } else if (STATE.canvasGame === 'geminids') {
+      gemGame.basketX = e.clientX;
+    }
+  }
+
+  window.addEventListener('pointermove', updateCanvasPointer);
+  window.addEventListener('pointerdown', updateCanvasPointer);
+
+  // --- Herní smyčka ---
+  let timeAccum = 0;
+  function update(dt) {
+    timeAccum += dt;
+    const targetDawn = (STATE.mode === 'final' || STATE.mode === 'transition') ? 1 : (STATE.trialIndex / 5) * 0.45;
+    STATE.dawnProgress += (targetDawn - STATE.dawnProgress) * 0.025;
+
+    ambientSpores.forEach(s => {
+      s.x += s.vx;
+      s.y += s.vy;
+      if (s.y < -10) { s.y = H + 10; s.x = Math.random() * W; }
+    });
+
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= p.decay;
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    // Pohyb Pokémonů po spodní stezce
+    pokemons.forEach(p => {
+      const mult = p.jumpTimer > 0 ? 1.85 : 1;
+      if (p.jumpTimer > 0) p.jumpTimer -= dt;
+      p.x += p.dir * p.speed * mult * dt;
+      if (p.x < 40) {
+        p.x = 40;
+        p.dir = 1;
+      } else if (p.x > W - 40) {
+        p.x = W - 40;
+        p.dir = -1;
+      }
+    });
+
+    // Update Minihra 3: Stezka ospalou mlhou (Ztížená)
+    if (STATE.canvasGame === 'fog_maze' && !fogGame.completed) {
+      if (fogGame.started) {
+        // Lehce setrvačný pohyb bludičky, aby vyžadoval přesné vedení
+        fogGame.px += (fogGame.tx - fogGame.px) * 0.125;
+        fogGame.py += (fogGame.ty - fogGame.py) * 0.125;
+
+        // Postupné slábnutí světla v husté mlze (cca 14 sekund na trasu)
+        fogGame.energy -= dt * 0.072;
+        if (fogGame.energy <= 0) {
+          audio.playError();
+          spawnBurst(fogGame.px, fogGame.py, '#fde08a', 14);
+          resetFogAttempt("🕯️ Světlo bludičky v mlze pohaslo! Zkus to znovu rychleji");
+        }
+      }
+
+      for (const c of fogGame.clouds) {
+        const cy = c.baseY + Math.sin(timeAccum * c.speed + c.phase) * c.ampY;
+        const cx = c.baseX + Math.cos(timeAccum * (c.speed * 0.85) + c.phase) * c.ampX;
+        c.currentY = cy;
+        c.x = cx;
+        if (fogGame.started && Math.hypot(fogGame.px - cx, fogGame.py - cy) < c.r + 8) {
+          audio.playError();
+          spawnBurst(fogGame.px, fogGame.py, '#c084fc', 16);
+          resetFogAttempt("🌫️ Chytil tě čarovný vír! Začni znovu od začátku");
+          break;
+        }
+      }
+
+      // Sebrání odemykacího krystalu uprostřed
+      if (fogGame.started && !fogGame.hasKey) {
+        const kx = fogGame.keyX + Math.sin(timeAccum * 2.2) * 18;
+        const ky = fogGame.keyY + Math.cos(timeAccum * 2.6) * 28;
+        if (Math.hypot(fogGame.px - kx, fogGame.py - ky) < 30) {
+          fogGame.hasKey = true;
+          fogGame.energy = 1; // Krystal zároveň naplno dobije světlo bludičky
+          audio.playTone(880, 0.35, 'sine', 0.14);
+          spawnBurst(kx, ky, '#67e8f9', 22);
+          document.getElementById('canvasHintBar').textContent = "🏮 Lucerna je odemčená a světlo dobité! Teď rychle k ní!";
+        }
+      }
+
+      // Dosažení lucerny
+      if (fogGame.started && Math.hypot(fogGame.px - fogGame.goalX, fogGame.py - fogGame.goalY) < 34) {
+        if (fogGame.hasKey) {
+          fogGame.completed = true;
+          completeTrial();
+        } else {
+          document.getElementById('canvasHintBar').textContent = "🔒 Lucerna je zamčená! Nejdřív seber zářící krystal 💎";
+        }
+      }
+    }
+
+    // Update Minihra 5: Déšť Geminid
+    if (STATE.canvasGame === 'geminids' && !gemGame.completed) {
+      gemGame.timeLeft -= dt;
+      if (gemGame.timeLeft <= 0) {
+        gemGame.timeLeft = 26;
+        gemGame.caught = 0;
+        gemGame.items = [];
+        audio.playError();
+      }
+
+      document.getElementById('canvasHintBar').textContent =
+        `☄️ Hvězdy: ${gemGame.caught} / ${gemGame.target}  •  Čas: ${Math.ceil(gemGame.timeLeft)} s (pozor na mráčky!)`;
+
+      gemGame.spawnTimer -= dt;
+      if (gemGame.spawnTimer <= 0) {
+        gemGame.spawnTimer = 0.38;
+        const isDarkCloud = Math.random() < 0.36;
+        gemGame.items.push({
+          x: 34 + Math.random() * (W - 68),
+          y: -20,
+          vy: 280 + Math.random() * 190,
+          bad: isDarkCloud
+        });
+      }
+
+      const basketY = H - 134;
+      gemGame.items.forEach(it => {
+        it.y += it.vy * dt;
+        if (!it.hit && Math.abs(it.x - gemGame.basketX) < 36 && Math.abs(it.y - basketY) < 25) {
+          it.hit = true;
+          if (it.bad) {
+            audio.playError();
+            gemGame.caught = Math.max(0, gemGame.caught - 2);
+            spawnBurst(it.x, it.y, '#94a3b8', 12);
+          } else {
+            audio.playTone(620 + gemGame.caught * 32, 0.25, 'sine', 0.12);
+            gemGame.caught++;
+            spawnBurst(it.x, it.y, '#ffe08a', 16);
+            if (gemGame.caught >= gemGame.target) {
+              gemGame.completed = true;
+              completeTrial();
+            }
+          }
+        }
+      });
+      gemGame.items = gemGame.items.filter(it => !it.hit && it.y < H + 30);
+    }
+  }
+
+  // Pomocná funkce pro jiskřivé anime oči Pokémonů
+  function drawCuteEye(x, y, rx, ry, irisColor) {
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (irisColor) {
+      ctx.fillStyle = irisColor;
+      ctx.beginPath();
+      ctx.ellipse(x, y + ry * 0.22, rx * 0.72, ry * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Velký a malý bílý odlesk v oku
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x - rx * 0.22, y - ry * 0.34, Math.max(1.1, rx * 0.44), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + rx * 0.28, y + ry * 0.25, Math.max(0.7, rx * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Vykreslení detailních, roztomilých Pokémonů na spodku obrazovky
+  function drawPokemon(p) {
+    const hopFreq = p.jumpTimer > 0 ? 15 : 8.5;
+    const hopHeight = p.jumpTimer > 0 ? 16 : 5;
+    const stride = Math.sin(timeAccum * hopFreq + p.phase);
+    const bounce = Math.abs(stride) * hopHeight;
+    const groundY = H - 20;
+    const y = groundY - bounce;
+    const sc = 1.24;
+
+    ctx.save();
+
+    // Měkký stín na lesní pěšině
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, groundY + 4, (15 - bounce * 0.25) * sc, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(p.x, y);
+    ctx.scale(p.dir * sc, sc);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    if (p.species === 'pikachu') {
+      // Bleskový ocásek s hnědým kořenem
+      ctx.save();
+      ctx.rotate(Math.sin(timeAccum * 6 + p.phase) * 0.14);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -1);
+      ctx.lineTo(-17, -4);
+      ctx.lineTo(-14, -9);
+      ctx.lineTo(-24, -14);
+      ctx.lineTo(-19, -20);
+      ctx.lineTo(-10, -14);
+      ctx.lineTo(-13, -9);
+      ctx.lineTo(-6, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.moveTo(-8, -1);
+      ctx.lineTo(-13, -2.6);
+      ctx.lineTo(-11, -6);
+      ctx.lineTo(-6, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Zadní nožička
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.ellipse(-3 - stride * 2.8, 9, 4.2, 2.3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tělíčko s jemným přechodem
+      const bodyGrad = ctx.createRadialGradient(-2, -4, 2, 0, 0, 14);
+      bodyGrad.addColorStop(0, '#fef08a');
+      bodyGrad.addColorStop(1, '#facc15');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#854d0e';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10.5, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Přední nožička a tlapka
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(4 + stride * 2.8, 9.5, 4.5, 2.4, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(6.5, -1, 3.6, 2.2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Zadní ouško
+      ctx.save();
+      ctx.translate(-3, -18);
+      ctx.rotate(-0.42 + stride * 0.08);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, -6.5, 2.7, 8.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.ellipse(0, -11.5, 2.2, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Hlava
+      const headGrad = ctx.createRadialGradient(0, -15, 2, 2, -13, 11);
+      headGrad.addColorStop(0, '#fef9c3');
+      headGrad.addColorStop(1, '#facc15');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.ellipse(2, -13, 10.2, 9.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Přední ouško
+      ctx.save();
+      ctx.translate(4, -19);
+      ctx.rotate(0.28 - stride * 0.08);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(0, -6.5, 2.7, 8.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.ellipse(0, -11.5, 2.2, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Červená tvářička, čumáček, úsměv a oko
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(7.5, -10.5, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(11.3, -12.8, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(9.8, -10.5, 2, 0.1, Math.PI * 0.85);
+      ctx.stroke();
+
+      drawCuteEye(7.2, -14.2, 2.1, 2.4, '#451a03');
+
+    } else if (p.species === 'eevee') {
+      // Huňatý ocásek s krémovou cik-cak špičkou
+      ctx.save();
+      ctx.rotate(Math.sin(timeAccum * 5.5 + p.phase) * 0.16);
+      ctx.fillStyle = '#a1622f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(-12, -2, 8.5, 5.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.moveTo(-14, -6);
+      ctx.lineTo(-21, -7);
+      ctx.lineTo(-19, -3);
+      ctx.lineTo(-22, 0);
+      ctx.lineTo(-14, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Nožičky
+      ctx.fillStyle = '#854d27';
+      ctx.beginPath();
+      ctx.ellipse(-3 - stride * 2.6, 9, 3.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tělíčko
+      const eeveeGrad = ctx.createRadialGradient(0, -1, 2, 0, 1, 12);
+      eeveeGrad.addColorStop(0, '#c68346');
+      eeveeGrad.addColorStop(1, '#9a5b28');
+      ctx.fillStyle = eeveeGrad;
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 10, 9.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#b47038';
+      ctx.beginPath();
+      ctx.ellipse(4 + stride * 2.6, 9.2, 3.6, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Nadýchaný krémový límec
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.moveTo(-6, -6);
+      ctx.quadraticCurveTo(2, -10, 10, -6);
+      ctx.quadraticCurveTo(11, -1, 6, 1);
+      ctx.quadraticCurveTo(2, 3, -2, 0);
+      ctx.quadraticCurveTo(-7, -1, -6, -6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Zadní liščí ouško
+      ctx.save();
+      ctx.translate(-2, -19);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = '#9a5b28';
+      ctx.beginPath();
+      ctx.ellipse(0, -7, 3.2, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(0.4, -7, 1.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Hlava
+      ctx.fillStyle = eeveeGrad;
+      ctx.beginPath();
+      ctx.ellipse(2.5, -13, 9.5, 8.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Přední liščí ouško
+      ctx.save();
+      ctx.translate(4.5, -19.5);
+      ctx.rotate(0.28);
+      ctx.fillStyle = '#c68346';
+      ctx.beginPath();
+      ctx.ellipse(0, -7, 3.2, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(0.4, -7, 1.5, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Čumáček, ruměnec a velké hnědé očičko
+      ctx.fillStyle = '#fda4af';
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(7.8, -10.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(11.4, -12.6, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawCuteEye(7.2, -14.2, 2.2, 2.6, '#78350f');
+
+    } else if (p.species === 'bulbasaur') {
+      // Zadní nožičky
+      ctx.fillStyle = '#2dd4bf';
+      ctx.strokeStyle = '#115e59';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.ellipse(-6 - stride * 2.5, 9, 3.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Zelená cibulka na zádech s lístky
+      const bulbGrad = ctx.createRadialGradient(-4, -9, 2, -3, -7, 11);
+      bulbGrad.addColorStop(0, '#4ade80');
+      bulbGrad.addColorStop(1, '#15803d');
+      ctx.fillStyle = bulbGrad;
+      ctx.beginPath();
+      ctx.ellipse(-3, -6.5, 10, 8.8, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Špička cibulky
+      ctx.beginPath();
+      ctx.moveTo(-6, -14);
+      ctx.quadraticCurveTo(-3, -21, 0, -14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tělíčko
+      const bodyGrad = ctx.createRadialGradient(2, 0, 2, 1, 2, 13);
+      bodyGrad.addColorStop(0, '#99f6e4');
+      bodyGrad.addColorStop(1, '#2dd4bf');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 2.5, 12.2, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tmavší tyrkysové flíčky na tělíčku
+      ctx.fillStyle = '#0d9488';
+      ctx.beginPath();
+      ctx.ellipse(-2, 3.5, 2.4, 1.6, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(3, 5, 1.8, 1.3, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Přední nožička
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath();
+      ctx.ellipse(5 + stride * 2.5, 9.2, 3.6, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hlava + ouška
+      ctx.beginPath();
+      ctx.moveTo(4, -9);
+      ctx.lineTo(5, -14);
+      ctx.lineTo(8.5, -10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(8.2, -3.2, 7.8, 7.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Červené očičko a úsměv
+      drawCuteEye(10.8, -4.4, 2, 2.4, '#dc2626');
+      ctx.strokeStyle = '#115e59';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(11.5, -1.2, 2.5, 0.1, Math.PI * 0.8);
+      ctx.stroke();
+
+    } else if (p.species === 'jigglypuff') {
+      // Malé růžové nožičky
+      ctx.fillStyle = '#f472b6';
+      ctx.strokeStyle = '#831843';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(-3 - stride * 2.2, 10.5, 3.8, 2.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(4 + stride * 2.2, 10.5, 3.8, 2.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Zadní ouško
+      ctx.fillStyle = '#f9a8d4';
+      ctx.beginPath();
+      ctx.moveTo(-7, -11);
+      ctx.lineTo(-10, -21);
+      ctx.lineTo(-1, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Nadýchané růžové tělíčko
+      const jigGrad = ctx.createRadialGradient(-2, -6, 2, 0, -2, 15);
+      jigGrad.addColorStop(0, '#fce7f3');
+      jigGrad.addColorStop(0.65, '#f9a8d4');
+      jigGrad.addColorStop(1, '#f472b6');
+      ctx.fillStyle = jigGrad;
+      ctx.beginPath();
+      ctx.arc(0, -2, 13.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Přední ouško s tmavším vnitřkem
+      ctx.fillStyle = '#f9a8d4';
+      ctx.beginPath();
+      ctx.moveTo(2, -13.5);
+      ctx.lineTo(7.5, -21.5);
+      ctx.lineTo(10, -11.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#831843';
+      ctx.beginPath();
+      ctx.moveTo(4.2, -13.5);
+      ctx.lineTo(7.2, -18.5);
+      ctx.lineTo(8.5, -12.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Kudrlinka na čele
+      ctx.fillStyle = '#f9a8d4';
+      ctx.beginPath();
+      ctx.arc(2.5, -13.5, 4.3, 0, Math.PI * 1.45);
+      ctx.fill();
+      ctx.stroke();
+
+      // Malá ručička
+      ctx.beginPath();
+      ctx.ellipse(4, 1.5, 3.2, 2, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Obrovské tyrkysové anime oko a sladký úsměv
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(7.2, -4.2, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#06b6d4';
+      ctx.beginPath();
+      ctx.arc(7.8, -4.2, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(6.8, -5.3, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#9d174d';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(10.5, -0.8, 1.8, 0.1, Math.PI * 0.9);
+      ctx.stroke();
+
+    } else if (p.species === 'squirtle') {
+      // Zatočený modrý ocásek
+      ctx.save();
+      ctx.rotate(Math.sin(timeAccum * 6 + p.phase) * 0.15);
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#075985';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(-12, 1, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-12, 1, 2.4, 0.2, Math.PI * 1.6);
+      ctx.stroke();
+      ctx.restore();
+
+      // Hnědý krunýř s krémovým lemem
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.ellipse(-2.5, 0.5, 9.5, 11, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(-0.2, 0.5, 8.2, 10.2, -0.15, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+
+      // Modré tělíčko a bříško
+      const sqGrad = ctx.createRadialGradient(3, -1, 2, 3, 1, 11);
+      sqGrad.addColorStop(0, '#7dd3fc');
+      sqGrad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = sqGrad;
+      ctx.strokeStyle = '#075985';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(3, 1.5, 7.6, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(5.5, 2, 4.5, 7.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nožičky a ručička
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(1 - stride * 2.4, 10.5, 3.6, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(6 + stride * 2.4, 10.5, 3.6, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(8.5, -1.5, 3.8, 2.1, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hlavička a velké červenohnědé očičko
+      ctx.fillStyle = sqGrad;
+      ctx.beginPath();
+      ctx.arc(5.2, -12, 8.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      drawCuteEye(8.6, -13, 2, 2.4, '#991b1b');
+
+      ctx.strokeStyle = '#075985';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(9.8, -9.8, 2.3, 0.1, Math.PI * 0.85);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawScene() {
+    const t = STATE.dawnProgress;
+    // Fantasy magická obloha
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, `rgb(${Math.round(9 + t * 55)}, ${Math.round(12 + t * 44)}, ${Math.round(32 + t * 48)})`);
+    grad.addColorStop(0.55, `rgb(${Math.round(24 + t * 90)}, ${Math.round(22 + t * 70)}, ${Math.round(58 + t * 45)})`);
+    grad.addColorStop(1, `rgb(${Math.round(18 + t * 175)}, ${Math.round(34 + t * 125)}, ${Math.round(48 + t * 55)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Polární / magická záře na obloze
+    const auroraGrad = ctx.createRadialGradient(W * 0.5, H * 0.22, 20, W * 0.5, H * 0.22, W * 0.65);
+    auroraGrad.addColorStop(0, 'rgba(192, 132, 252, 0.16)');
+    auroraGrad.addColorStop(0.5, 'rgba(103, 232, 249, 0.08)');
+    auroraGrad.addColorStop(1, 'rgba(10, 14, 32, 0)');
+    ctx.fillStyle = auroraGrad;
+    ctx.fillRect(0, 0, W, H * 0.7);
+
+    // Hvězdy
+    stars.forEach(s => {
+      s.phase += 0.025;
+      const alpha = (0.35 + 0.55 * Math.sin(s.phase)) * (1 - t * 0.55);
+      if (alpha <= 0.02) return;
+      ctx.fillStyle = s.tint;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    // Vznášející se kouzelné runy v pozadí
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    floatingRunes.forEach(r => {
+      const floatY = r.y + Math.sin(timeAccum * r.speed + r.phase) * 10;
+      const alpha = 0.16 + 0.14 * Math.sin(timeAccum * 1.4 + r.phase);
+      ctx.font = `${r.size}px serif`;
+      ctx.fillStyle = `rgba(233, 213, 255, ${alpha})`;
+      ctx.fillText(r.glyph, r.x, floatY);
+    });
+
+    // Siluety začarovaného lesa
+    ctx.fillStyle = '#0c1228';
+    treesBack.forEach(tr => drawPine(tr.x, H - 18, tr.w, tr.h));
+    ctx.fillStyle = '#070b1a';
+    treesFront.forEach(tr => drawPine(tr.x, H - 12, tr.w, tr.h));
+
+    // Zářící krystaly u země
+    crystals.forEach(cr => {
+      const glow = 0.65 + 0.35 * Math.sin(timeAccum * 2.5 + cr.phase);
+      ctx.save();
+      ctx.translate(cr.x, H - 14);
+      ctx.shadowColor = cr.color;
+      ctx.shadowBlur = 14 * glow;
+      ctx.fillStyle = cr.color;
+      ctx.globalAlpha = 0.75 * glow;
+      ctx.beginPath();
+      ctx.moveTo(0, -cr.h);
+      ctx.lineTo(cr.w, -cr.h * 0.35);
+      ctx.lineTo(cr.w * 0.7, 0);
+      ctx.lineTo(-cr.w * 0.7, 0);
+      ctx.lineTo(-cr.w, -cr.h * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Magický mechový pás na dně obrazovky, po kterém běhají Pokémoni
+    const groundGrad = ctx.createLinearGradient(0, H - 24, 0, H);
+    groundGrad.addColorStop(0, '#0f1c33');
+    groundGrad.addColorStop(1, '#060a14');
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, H - 16, W, 16);
+
+    // Vykreslení Pokémonů běhajících po spodku
+    pokemons.forEach(drawPokemon);
+
+    // Magické spóry a částice
+    ambientSpores.forEach(s => {
+      ctx.fillStyle = `rgba(${s.color}, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    particles.forEach(p => {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    // Vykreslení Minihry 3: Stezka ospalou mlhou (Ztížená)
+    if (STATE.canvasGame === 'fog_maze') {
+      // Cíl: Lucerna (zamčená dokud nemá krystal)
+      const g = ctx.createRadialGradient(fogGame.goalX, fogGame.goalY, 4, fogGame.goalX, fogGame.goalY, 46);
+      if (fogGame.hasKey) {
+        g.addColorStop(0, 'rgba(255, 228, 132, 0.9)');
+        g.addColorStop(1, 'rgba(245, 185, 66, 0)');
+      } else {
+        g.addColorStop(0, 'rgba(148, 163, 184, 0.45)');
+        g.addColorStop(1, 'rgba(148, 163, 184, 0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fogGame.goalX, fogGame.goalY, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '32px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.globalAlpha = fogGame.hasKey ? 1 : 0.65;
+      ctx.fillText(fogGame.hasKey ? '🏮' : '🔒', fogGame.goalX, fogGame.goalY);
+      ctx.globalAlpha = 1;
+
+      // Odemykací krystal uprostřed
+      if (!fogGame.hasKey) {
+        const kx = fogGame.keyX + Math.sin(timeAccum * 2.2) * 18;
+        const ky = fogGame.keyY + Math.cos(timeAccum * 2.6) * 28;
+        const kg = ctx.createRadialGradient(kx, ky, 3, kx, ky, 34);
+        kg.addColorStop(0, 'rgba(103, 232, 249, 0.85)');
+        kg.addColorStop(1, 'rgba(103, 232, 249, 0)');
+        ctx.fillStyle = kg;
+        ctx.beginPath();
+        ctx.arc(kx, ky, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '26px sans-serif';
+        ctx.fillText('💎', kx, ky);
+      }
+
+      // Víry čarovné mlhy
+      fogGame.clouds.forEach(c => {
+        const cy = c.currentY || c.baseY;
+        const cg = ctx.createRadialGradient(c.x, cy, 4, c.x, cy, c.r);
+        cg.addColorStop(0, 'rgba(192, 132, 252, 0.78)');
+        cg.addColorStop(0.72, 'rgba(129, 140, 248, 0.38)');
+        cg.addColorStop(1, 'rgba(129, 140, 248, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(c.x, cy, c.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Ukazatel zbývající výdrže světla kolem bludičky
+      if (fogGame.started) {
+        ctx.strokeStyle = fogGame.energy > 0.35 ? 'rgba(103, 232, 249, 0.8)' : 'rgba(248, 113, 113, 0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(fogGame.px, fogGame.py, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, fogGame.energy));
+        ctx.stroke();
+      } else {
+        const ringR = 26 + Math.sin(timeAccum * 4.5) * 6;
+        ctx.strokeStyle = 'rgba(255, 224, 138, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fogGame.px, fogGame.py, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Samotná bludička (velikost záře odráží zbývající výdrž)
+      const glowRadius = 14 + 12 * Math.max(0.2, fogGame.energy);
+      const pg = ctx.createRadialGradient(fogGame.px, fogGame.py, 2, fogGame.px, fogGame.py, glowRadius);
+      pg.addColorStop(0, '#ffffff');
+      pg.addColorStop(0.45, fogGame.hasKey ? 'rgba(103, 232, 249, 0.9)' : 'rgba(255, 224, 138, 0.85)');
+      pg.addColorStop(1, 'rgba(255, 224, 138, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(fogGame.px, fogGame.py, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Vykreslení Minihry 5: Déšť Geminid
+    if (STATE.canvasGame === 'geminids') {
+      const basketY = H - 134;
+      const bg = ctx.createRadialGradient(gemGame.basketX, basketY, 4, gemGame.basketX, basketY, 44);
+      bg.addColorStop(0, 'rgba(255, 232, 150, 0.65)');
+      bg.addColorStop(1, 'rgba(245, 185, 66, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(gemGame.basketX, basketY, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffe08a';
+      ctx.beginPath();
+      ctx.roundRect(gemGame.basketX - 31, basketY - 8, 62, 15, 8);
+      ctx.fill();
+
+      ctx.font = '27px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      gemGame.items.forEach(it => {
+        ctx.fillText(it.bad ? '☁️' : '🌠', it.x, it.y);
+      });
+    }
+  }
+
+  function drawPine(x, baseY, width, height) {
+    for (let i = 0; i < 4; i++) {
+      const ratio = i / 4;
+      const bottomY = baseY - height * ratio * 0.68;
+      const topY = bottomY - height * 0.42;
+      const halfW = (width * 0.5) * (1 - ratio * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x - halfW, bottomY);
+      ctx.lineTo(x + halfW, bottomY);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    ctx.clearRect(0, 0, W, H);
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  // --- Poetický přechod před finální kartou ---
+  function playTransitionToFinal() {
+    STATE.mode = 'transition';
+    document.getElementById('hud').classList.add('hidden');
+    audio.playFinaleFanfare();
+    triggerPokemonCelebration();
+
+    const transOverlay = document.getElementById('transitionOverlay');
+    const line1 = document.getElementById('transLine1');
+    const line2 = document.getElementById('transLine2');
+
+    transOverlay.classList.add('active');
+
+    for (let i = 0; i < 8; i++) {
+      setTimeout(() => {
+        spawnBurst(
+          W * (0.15 + Math.random() * 0.7),
+          H * (0.2 + Math.random() * 0.5),
+          i % 2 === 0 ? '#ffe08a' : '#c084fc',
+          26
+        );
+      }, i * 380);
+    }
+
+    setTimeout(() => line1.classList.add('show'), 250);
+    setTimeout(() => line2.classList.add('show'), 1850);
+
+    setTimeout(() => {
+      transOverlay.classList.remove('active');
+      showFinalScreen();
+    }, 4300);
+  }
+
+  // --- Finále a postupné rozbalování všech 3 dárků ---
+  function showFinalScreen() {
+    STATE.mode = 'final';
+    document.getElementById('finalOverlay').classList.add('active');
+  }
+
+  document.querySelectorAll('.gift-box').forEach(box => {
+    box.addEventListener('click', () => {
+      const idx = Number(box.dataset.gift);
+      if (STATE.openedGifts[idx]) return;
+
+      STATE.openedGifts[idx] = true;
+      audio.playSuccess();
+      triggerPokemonCelebration();
+
+      const gift = GIFTS[idx];
+      box.classList.add('opened');
+      document.getElementById(`giftIcon-${idx}`).textContent = gift.icon;
+      document.getElementById(`giftLabel-${idx}`).textContent = gift.title;
+      document.getElementById(`giftSub-${idx}`).textContent = gift.desc;
+
+      const openedCount = STATE.openedGifts.filter(Boolean).length;
+      const prompt = document.getElementById('giftPrompt');
+
+      if (openedCount < 3) {
+        const rem = 3 - openedCount;
+        prompt.textContent = `Skvělé! Zbývají ještě ${rem} ${rem === 1 ? 'truhlička' : 'truhličky'} k otevření:`;
+      } else {
+        prompt.textContent = "Všechny tři dárky jsou rozbalené! Všechno nejlepší k svátku ❤️";
+        document.getElementById('diplomaArea').classList.add('visible');
+      }
+    });
+  });
+
+  // Generátor památečního diplomu
+  document.getElementById('downloadDiplomaBtn').addEventListener('click', () => {
+    const dCanvas = document.createElement('canvas');
+    dCanvas.width = 1080;
+    dCanvas.height = 1400;
+    const dCtx = dCanvas.getContext('2d');
+
+    const bg = dCtx.createLinearGradient(0, 0, 0, 1400);
+    bg.addColorStop(0, '#0d122b');
+    bg.addColorStop(0.5, '#1d1b4b');
+    bg.addColorStop(1, '#090d1f');
+    dCtx.fillStyle = bg;
+    dCtx.fillRect(0, 0, 1080, 1400);
+
+    dCtx.strokeStyle = 'rgba(245, 185, 66, 0.58)';
+    dCtx.lineWidth = 4;
+    dCtx.strokeRect(48, 48, 984, 1304);
+
+    dCtx.fillStyle = '#ffe08a';
+    dCtx.font = '600 26px sans-serif';
+    dCtx.textAlign = 'center';
+    dCtx.fillText('🔮  13. PROSINCE • SVÁTEK LUCIE  🔮', 540, 140);
+
+    dCtx.fillStyle = '#fffaf0';
+    dCtx.font = '700 72px Georgia, serif';
+    dCtx.fillText('Památeční diplom', 540, 240);
+    dCtx.fillText('čarovného hvozdu', 540, 320);
+
+    dCtx.fillStyle = '#cbd5e1';
+    dCtx.font = '400 28px sans-serif';
+    dCtx.fillText('Pro naši milovanou Lucinku,', 540, 405);
+    dCtx.fillText('která úspěšně zdolala všech pět kouzelných zkoušek.', 540, 446);
+
+    dCtx.fillStyle = '#ffe08a';
+    dCtx.font = 'italic 700 38px Georgia, serif';
+    dCtx.fillText('„Nejdůležitější je, že máš dnes svátek', 540, 535);
+    dCtx.fillText('a že jsi moje všechno.', 540, 584);
+    dCtx.fillText('Nemožně moc tě miluju!“ ❤️', 540, 633);
+
+    dCtx.fillStyle = '#e9d5ff';
+    dCtx.font = '700 24px sans-serif';
+    dCtx.fillText('TVOJE DÁRKOVÉ POUKAZY K SVÁTKU:', 540, 735);
+
+    GIFTS.forEach((g, i) => {
+      const boxY = 775 + i * 145;
+      dCtx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      dCtx.strokeStyle = 'rgba(245, 185, 66, 0.45)';
+      dCtx.lineWidth = 2;
+      dCtx.beginPath();
+      dCtx.roundRect(140, boxY, 800, 114, 22);
+      dCtx.fill();
+      dCtx.stroke();
+
+      dCtx.fillStyle = '#fff8e6';
+      dCtx.font = '700 34px Georgia, serif';
+      dCtx.fillText(`${g.icon}  ${g.title}`, 540, boxY + 50);
+
+      dCtx.fillStyle = '#cbd5e1';
+      dCtx.font = '400 23px sans-serif';
+      dCtx.fillText(g.desc, 540, boxY + 88);
+    });
+
+    dCtx.fillStyle = 'rgba(255, 240, 195, 0.75)';
+    dCtx.font = 'italic 26px Georgia, serif';
+    dCtx.fillText('Vytvořeno s láskou k tvému svátku • 13. 12.', 540, 1285);
+
+    const link = document.createElement('a');
+    link.download = 'pamatecni_diplom_lucie.png';
+    link.href = dCanvas.toDataURL('image/png');
+    link.click();
+  });
+
+  // Tlačítka ovládání
+  document.getElementById('startBtn').addEventListener('click', () => {
+    audio.init();
+    document.getElementById('startOverlay').classList.remove('active');
+    document.getElementById('hud').classList.remove('hidden');
+    launchTrial(0);
+  });
+
+  document.getElementById('continueBtn').addEventListener('click', () => {
+    document.getElementById('factOverlay').classList.remove('active');
+    if (STATE.trialIndex >= 5) {
+      playTransitionToFinal();
+    } else {
+      launchTrial(STATE.trialIndex);
+    }
+  });
+
+  document.getElementById('soundToggle').addEventListener('click', () => {
+    audio.init();
+    const muted = audio.toggleMute();
+    document.getElementById('soundToggle').textContent = muted ? '🔇' : '🔊';
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
